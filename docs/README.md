@@ -1,7 +1,9 @@
 # Documentation
 
 - [Public documentation](public/README.md)
-- [Architecture](architecture.md)
+- [Runtime architecture](architecture/README.md)
+- [Quality and conformance evidence](qa/README.md)
+- [Scalar dictionary internals](architecture.md)
 - [CDS read resolution](cds-read-002.md)
 - [Physical metadata](cds-read-003.md)
 - [LIST/GET](listget-001.md)
