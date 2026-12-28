@@ -81,7 +81,7 @@ JSON uses System.Text.Json with strict UTF-8 decoding, a token pass rejecting
 all duplicate keys and invalid escaped surrogate sequences, and explicit depth
 checks before DOM processing. Invalid source Unicode is not replaced by U+FFFD.
 
-The only direct runtime NuGet dependency is **YamlDotNet 16.3.0**. Its events are
+The only direct runtime NuGet dependency is **YamlDotNet 18.1.2**. Its events are
 read without using object deserialization or custom constructors. Native scalar
 resolution implements a disclosed YAML 1.2 JSON-compatible subset: only plain
 `null`, `true`, `false` and JSON numeric lexemes get non-string kinds. Quoted
