@@ -1,0 +1,20 @@
+# ARP for .NET
+
+Independent .NET 10 implementation of ARP dictionaries, CDS read metadata and LIST/GET with optional SQL providers. No write or HTTP runtime is claimed.
+
+- [README](README.md)
+- [Spanish README](README_es.md)
+- [Documentation index](docs/README.md)
+- [Runtime architecture](docs/architecture/README.md)
+- [Quality and conformance evidence](docs/qa/README.md)
+- [SQL provider evidence](docs/sql-providers-dotnet-001.md)
+- [Repository instructions](AGENTS.md)
+- [Changelog](CHANGELOG.md)
+- [Contributing](CONTRIBUTING.md)
+- [Dictionary/CDS contract pin](contract.ref)
+- [LIST/GET contract pin](listget-contract.ref)
+
+- [Public guides](docs/public/README.md)
+- [Scalar dictionary API](docs/public/en/dictionary/dictionary.md)
+- [CDS and reads](docs/public/en/metadata/read-metadata.md)
+- [SQL integration instructions](docs/public/en/providers/sql.md)
