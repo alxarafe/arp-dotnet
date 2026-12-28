@@ -30,7 +30,8 @@ internal static class ListGetCases
             return;
         connectionString = settings;
         using var git = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
-            "git", $"-C {root} rev-parse HEAD") {
+            "git", $"-C {root} rev-parse HEAD")
+        {
             RedirectStandardOutput = true
         })!;
         string sha = git.StandardOutput.ReadToEnd().Trim();
@@ -38,7 +39,8 @@ internal static class ListGetCases
         Check(git.ExitCode == 0 && sha == File.ReadAllText("listget-contract.ref").Trim(), "pinned LISTGET contract");
         products = Load("products.json");
         vectors = Load("cases.json")["cases"]!.AsArray();
-        using (var c = Connect()) {
+        using (var c = Connect())
+        {
             c.Open();
             using var cmd = c.CreateCommand();
             cmd.CommandText = "SHOW server_version";
@@ -47,7 +49,8 @@ internal static class ListGetCases
             Check((string) cmd.ExecuteScalar()! == Environment.GetEnvironmentVariable("ARP_CDS_RUN_TOKEN"),
                 "owned database nonce before DDL");
         }
-        foreach (string layout in new[] { "simple", "composite" }) {
+        foreach (string layout in new[] { "simple", "composite" })
+        {
             Test(layout + ": values, paging and GET", () => Values(layout));
             Test(layout + ": bindings and reference input", () => Bindings(layout));
             Test(layout + ": authorization and registry", () => Authorization(layout));
@@ -67,7 +70,8 @@ internal static class ListGetCases
         Test("transaction completion and close failures", Completion);
         Test("inherited reader pipeline", Inheritance);
         Coverage();
-        Console.WriteLine("LISTGET_SUMMARY:" + JsonSerializer.Serialize(new {
+        Console.WriteLine("LISTGET_SUMMARY:" + JsonSerializer.Serialize(new
+        {
             tests = passed.Count,
             direct = direct.Count,
             equivalent = equivalents.Count,
@@ -108,7 +112,8 @@ internal static class ListGetCases
     private static void Error(JsonNode response, string code)
     {
         bool failed = code is "GENERATION_CHANGED" or "READ_FAILED" or "ROW_DECODE_FAILED" or "ROW_IDENTITY_INVALID";
-        string family = code switch {
+        string family = code switch
+        {
             "GENERATION_CHANGED" or "READ_FAILED" or "ROW_DECODE_FAILED" or "ROW_IDENTITY_INVALID"
                 => "execution-failure",
             "INVALID_KEY" or "INVALID_CURSOR" or "INPUT_SHAPE" => "invalid-data",
@@ -116,7 +121,8 @@ internal static class ListGetCases
             "INCOMPATIBLE_STORAGE" => "physical-incompatible",
             _ => "operation-not-allowed"
         };
-        Equal(response, JsonSerializer.SerializeToNode(new {
+        Equal(response, JsonSerializer.SerializeToNode(new
+        {
             status = failed ? "failed" : "rejected",
             diagnostics = new[] { new { family, code = "CDS_LISTGET_" + code } }
         }), code);
@@ -149,17 +155,20 @@ internal static class ListGetCases
                 + "rating smallint NOT NULL,description text,available boolean NOT NULL,released date NOT NULL,"
                 + "cost numeric NOT NULL,internal_note text, PRIMARY KEY("
                 + (layout == "simple" ? "product_id" : "tenant_id,product_id") + "))");
-            foreach (var row in Layout["rows"]!.AsArray()) {
+            foreach (var row in Layout["rows"]!.AsArray())
+            {
                 using var c = Connect();
                 c.Open();
                 using var cmd = c.CreateCommand();
                 string[] names = ["tenant_id", "product_id", "sku", "name", "price", "rating",
                     "description", "available", "released", "cost", "internal_note"];
                 var expressions = new List<string>();
-                for (int i = 0; i < names.Length; i++) {
+                for (int i = 0; i < names.Length; i++)
+                {
                     string name = names[i];
                     var node = row!["values"]![name];
-                    string cast = name switch {
+                    string cast = name switch
+                    {
                         "tenant_id" or "product_id" or "rating" => "bigint",
                         "price" or "cost" => "numeric",
                         "released" => "date",
@@ -174,7 +183,8 @@ internal static class ListGetCases
                 Check(cmd.ExecuteNonQuery() == 1, "insert shared product");
             }
             var dictionary = products["dictionary"]!.DeepClone();
-            if (narrow) {
+            if (narrow)
+            {
                 var rating = dictionary["elements"]!.AsArray()
                     .Single(e => e!["id"]!.GetValue<string>() == "products.rating")!;
                 rating["type"] = "INT8";
@@ -183,13 +193,15 @@ internal static class ListGetCases
                 SourceFormat.Json, Encoding.UTF8.GetBytes(dictionary.ToJsonString()))]).Catalog!;
             var definition = definitions ?? Layout["definitions"]!;
             Catalog = new PhysicalCatalog(catalog, JsonSerializer.SerializeToElement(definition),
-                new Dictionary<string, IPhysicalObservationProvider> {
+                new Dictionary<string, IPhysicalObservationProvider>
+                {
                     ["observed"] = new PostgreSqlObservationProvider(Connect, "commercial-db",
                         "storage.products", "commerce", "products", 5)
                 });
             Targets = new Dictionary<string, ReadTarget>();
             foreach (var (target, projection) in new[] { ("catalog", "catalog"), ("reports", "summary"),
-                ("identified", "identified") }) {
+                ("identified", "identified") })
+            {
                 Targets.Add(target, new ReadTarget("products." + projection, 2, 3,
                     Layout["definitions"]!["projections"]![projection]!["fields"]!.AsArray()
                         .Select(f => f!.GetValue<string>())));
@@ -198,18 +210,22 @@ internal static class ListGetCases
             {
                 if (Offline)
                     throw new PhysicalObservationException();
-                return new TracedConnection(Connect(), command => {
+                return new TracedConnection(Connect(), command =>
+                {
                     Sql.Add(command.CommandText);
                     Takes.Add((int) command.Parameters["take"].Value!);
                     AfterSelect();
-                }, () => {
+                }, () =>
+                {
                     CommitAttempts++;
                     if (FailCommit)
                         throw new NpgsqlException("private commit failure");
-                }, () => AfterCommit(), () => Aborted++, () => {
+                }, () => AfterCommit(), () => Aborted++, () =>
+                {
                     if (FailClose)
                         throw new NpgsqlException("private close failure");
-                }, () => {
+                }, () =>
+                {
                     if (FailGuardRollback)
                         throw new NpgsqlException("private guard rollback failure");
                 });
@@ -217,7 +233,8 @@ internal static class ListGetCases
             IRecordReader reader = inherited ? new InheritedReader(Monitored, timeoutSeconds)
                 : new PostgreSqlRecordReader(Monitored, timeoutSeconds);
             Host = new ListGetHost(Catalog, reader, Targets,
-                (_, operation, context) => {
+                (_, operation, context) =>
+                {
                     OnAuthorize();
                     var equalities = ImmutableDictionary<string, string>.Empty.Add("tenant_id", Tenant);
                     if (Product is not null)
@@ -231,16 +248,19 @@ internal static class ListGetCases
             Check(Catalog.Resolve().IsValid, Catalog.Resolve().ToJson());
         }
         internal JsonNode Call(string target, string operation, object? inputs = null, ReadContext? context = null) =>
-            Invoke(JsonSerializer.SerializeToUtf8Bytes(new {
+            Invoke(JsonSerializer.SerializeToUtf8Bytes(new
+            {
                 target,
                 operation,
-                inputs = inputs ?? new {
+                inputs = inputs ?? new
+                {
                 }
             }), context);
         internal JsonNode Invoke(byte[] bytes, ReadContext? context = null)
         {
             var response = Host.Invoke(bytes, context ?? Context);
-            Console.WriteLine("LISTGET_EVIDENCE:" + JsonSerializer.Serialize(new {
+            Console.WriteLine("LISTGET_EVIDENCE:" + JsonSerializer.Serialize(new
+            {
                 response
             }));
             return JsonNode.Parse(response.GetRawText())!;
@@ -248,9 +268,11 @@ internal static class ListGetCases
         internal JsonNode Typed(JsonNode row)
         {
             var components = new JsonArray();
-            foreach (var k in Layout["definitions"]!["physical"]!["observed"]!["primaryKey"]!.AsArray()) {
+            foreach (var k in Layout["definitions"]!["physical"]!["observed"]!["primaryKey"]!.AsArray())
+            {
                 string name = k!.GetValue<string>();
-                components.Add(new JsonObject {
+                components.Add(new JsonObject
+                {
                     ["field"] = name,
                     ["type"] = name == "tenant_id" ? "INT32" : "INT64",
                     ["value"] = row["values"]![name]!.DeepClone()
@@ -267,30 +289,37 @@ internal static class ListGetCases
             .OrderBy(r => long.Parse(r!["values"]!["product_id"]!.GetValue<string>(), CultureInfo.InvariantCulture))
             .ToArray();
         var seen = new List<JsonNode>();
-        object inputs = new {
+        object inputs = new
+        {
         };
-        do {
+        do
+        {
             var page = Ok(h.Call("catalog", "LIST", inputs));
             Check(page["page"]!["limit"]!.GetValue<int>() == 2, "default limit");
-            foreach (var record in page["records"]!.AsArray()) {
-                var get = Ok(h.Call("catalog", "GET", new {
+            foreach (var record in page["records"]!.AsArray())
+            {
+                var get = Ok(h.Call("catalog", "GET", new
+                {
                     key = record!["key"]
                 }));
                 Equal(get["record"]!["values"], record["values"], "LIST/GET same values");
                 Check(get["found"]!.GetValue<bool>(), "found");
                 seen.Add(record["values"]!.DeepClone());
             }
-            if (!page["page"]!["hasMore"]!.GetValue<bool>()) {
+            if (!page["page"]!["hasMore"]!.GetValue<bool>())
+            {
                 Check(page["page"]!["next"] is null, "terminal page");
                 break;
             }
-            inputs = new {
+            inputs = new
+            {
                 continuation = page["page"]!["next"]!.GetValue<string>()
             };
         } while (true);
         Check(seen.Count == expected.Length, "no duplicates/omissions");
         Check(h.Takes.All(t => t is 2 or 3), "GET at most two; LIST limit plus one");
-        for (int i = 0; i < seen.Count; i++) {
+        for (int i = 0; i < seen.Count; i++)
+        {
             var values = new JsonObject();
             foreach (string name in h.Targets["catalog"].Fields)
                 values.Add(name, expected[i]!["values"]![name]?.DeepClone());
@@ -298,19 +327,23 @@ internal static class ListGetCases
         }
         var missing = h.Typed(expected[0]!);
         missing["components"]!.AsArray()[^1]!["value"] = "999";
-        Check(!Ok(h.Call("identified", "GET", new {
+        Check(!Ok(h.Call("identified", "GET", new
+        {
             key = missing
         }))["found"]!.GetValue<bool>(), "missing typed");
         var denied = h.Layout["rows"]!.AsArray().Single(r => r!["values"]!["tenant_id"]!.GetValue<string>() != "7")!;
-        Check(!Ok(h.Call("identified", "GET", new {
+        Check(!Ok(h.Call("identified", "GET", new
+        {
             key = h.Typed(denied)
         }))["found"]!.GetValue<bool>(),
             "inaccessible indistinguishable");
         foreach (var row in expected)
-            Check(Ok(h.Call("identified", "GET", new {
+            Check(Ok(h.Call("identified", "GET", new
+            {
                 key = h.Typed(row!)
             }))["found"]!.GetValue<bool>(), "typed GET");
-        var identified = Ok(h.Call("identified", "LIST", new {
+        var identified = Ok(h.Call("identified", "LIST", new
+        {
             limit = 100
         }));
         Check(identified["page"]!["limit"]!.GetValue<int>() == 3, "clamp");
@@ -318,7 +351,8 @@ internal static class ListGetCases
         Check(sql.Contains(" WHERE ") && sql.IndexOf(" WHERE ", StringComparison.Ordinal)
             < sql.IndexOf(" ORDER BY ", StringComparison.Ordinal) && sql.Contains(" LIMIT @take")
             && !sql.Contains("OFFSET", StringComparison.OrdinalIgnoreCase), "SQL bounded before paging");
-        Check(Ok(h.Call("identified", "GET", new {
+        Check(Ok(h.Call("identified", "GET", new
+        {
             key = h.Typed(expected[0]!)
         },
             new ReadContext("public", "public-1")))["found"]!.GetValue<bool>(), "no principal required");
@@ -330,17 +364,21 @@ internal static class ListGetCases
         var page = Ok(h.Call("catalog", "LIST"));
         string reference = page["records"]![0]!["key"]!["reference"]!.GetValue<string>();
         string cursor = page["page"]!["next"]!.GetValue<string>();
-        foreach (string invalid in new[] { "", new string('x', 129) }) {
+        foreach (string invalid in new[] { "", new string('x', 129) })
+        {
             h.Sql.Clear();
-            Error(h.Call("catalog", "GET", new {
+            Error(h.Call("catalog", "GET", new
+            {
                 key = Key(invalid)
             }), "INVALID_KEY");
             Check(h.Sql.Count == 0, "invalid reference: no row SELECT");
         }
         foreach (string unknown in new[] { "x", new string('x', 128), "rec-unissued",
-            (reference.StartsWith('A') ? "B" : "A") + reference[1..], cursor }) {
+            (reference.StartsWith('A') ? "B" : "A") + reference[1..], cursor })
+        {
             h.Sql.Clear();
-            Equal(Ok(h.Call("catalog", "GET", new {
+            Equal(Ok(h.Call("catalog", "GET", new
+            {
                 key = Key(unknown)
             })),
                 JsonNode.Parse("{\"found\":false}"), "unknown/tampered/wrong purpose");
@@ -348,37 +386,45 @@ internal static class ListGetCases
         }
         foreach (var context in new[] { new ReadContext("other-reader/company-7", "policy-1"),
             new ReadContext("commercial-reader/company-8", "policy-1"),
-            Context with { PolicyRevision = "policy-2" } }) {
+            Context with { PolicyRevision = "policy-2" } })
+        {
             h.Sql.Clear();
-            Check(!Ok(h.Call("catalog", "GET", new {
+            Check(!Ok(h.Call("catalog", "GET", new
+            {
                 key = Key(reference)
             }, context))["found"]!.GetValue<bool>(),
                 "identity/scope/policy binding");
-            Error(h.Call("catalog", "LIST", new {
+            Error(h.Call("catalog", "LIST", new
+            {
                 continuation = cursor
             }, context), "INVALID_CURSOR");
             Check(h.Sql.Count == 0, "binding no SQL");
         }
-        Error(h.Call("catalog", "LIST", new {
+        Error(h.Call("catalog", "LIST", new
+        {
             continuation = cursor,
             limit = 1
         }), "INVALID_CURSOR");
-        Error(h.Call("catalog", "GET", new {
+        Error(h.Call("catalog", "GET", new
+        {
             key = h.Typed(h.Layout["rows"]![0]!)
         }), "INVALID_KEY");
         var definitions = vectors[10]!["host"]!["definitions"]!;
         h.Host.ChangeAccess(h.Targets, () => { });
         h.Sql.Clear();
-        Check(!Ok(h.Call("catalog", "GET", new {
+        Check(!Ok(h.Call("catalog", "GET", new
+        {
             key = Key(reference)
         }))["found"]!.GetValue<bool>(),
             "policy epoch revokes earlier reference even after ABA");
-        Error(h.Call("catalog", "LIST", new {
+        Error(h.Call("catalog", "LIST", new
+        {
             continuation = cursor
         }), "INVALID_CURSOR");
         Check(h.Sql.Count == 0, "revoked evidence no SQL");
         var other = new Harness(layout, definitions: definitions);
-        Check(!Ok(other.Call("catalog", "GET", new {
+        Check(!Ok(other.Call("catalog", "GET", new
+        {
             key = Key(reference)
         }))["found"]!.GetValue<bool>(),
             "host recreation revokes references");
@@ -386,25 +432,29 @@ internal static class ListGetCases
         var catalog = Ok(other.Call("catalog", "LIST"));
         string r = catalog["records"]![0]!["key"]!["reference"]!.GetValue<string>();
         other.Sql.Clear();
-        Check(!Ok(other.Call("reports", "GET", new {
+        Check(!Ok(other.Call("reports", "GET", new
+        {
             key = Key(r)
         }))["found"]!.GetValue<bool>(), "projection binding");
         Check(other.Sql.Count == 0, "projection mismatch no SQL");
         var reports = Ok(other.Call("reports", "LIST"));
-        Check(Ok(other.Call("reports", "GET", new {
+        Check(Ok(other.Call("reports", "GET", new
+        {
             key = reports["records"]![0]!["key"]
         }))["found"]!.GetValue<bool>(),
             "alternate GET projection");
         // The preceding harness recreated the same table; use its current issued evidence.
         string fresh = reports["records"]![0]!["key"]!["reference"]!.GetValue<string>();
         other.Catalog.Invalidate();
-        Error(other.Call("reports", "GET", new {
+        Error(other.Call("reports", "GET", new
+        {
             key = Key(fresh)
         }), "GENERATION_EXPIRED");
         var p = Ok(other.Call("catalog", "LIST"));
         string next = p["page"]!["next"]!.GetValue<string>();
         other.Catalog.Invalidate();
-        Error(other.Call("catalog", "LIST", new {
+        Error(other.Call("catalog", "LIST", new
+        {
             continuation = next
         }), "GENERATION_EXPIRED");
     }
@@ -413,7 +463,8 @@ internal static class ListGetCases
     {
         var h = new Harness(layout);
         h.AllowGet = false;
-        Error(h.Call("catalog", "GET", new {
+        Error(h.Call("catalog", "GET", new
+        {
             key = Key("unknown")
         }), "UNAVAILABLE");
         Check(h.Sql.Count == 0, "independent GET denial");
@@ -426,7 +477,8 @@ internal static class ListGetCases
         h.Capability = false;
         Error(h.Call("catalog", "LIST"), "CAPABILITY_UNAVAILABLE");
         h.Capability = true;
-        Error(h.Call("reports", "GET", new {
+        Error(h.Call("reports", "GET", new
+        {
             key = Key("unknown")
         }), "UNAVAILABLE");
         h.Host.ChangeAccess(h.Targets.Where(p => p.Key != "reports").ToDictionary(), () => { });
@@ -449,13 +501,15 @@ internal static class ListGetCases
         Check(page["records"]![0]!["values"]!.AsObject().Count == 2, "derived exact fields");
         Check(h.Sql.Last().Contains("\"product_id\" = @"), "second SQL predicate");
         h.Product = null;
-        var one = Ok(h.Call("catalog", "LIST", new {
+        var one = Ok(h.Call("catalog", "LIST", new
+        {
             limit = 1
         }));
         Check(one["records"]!.AsArray().Count == 1 && one["page"]!["limit"]!.GetValue<int>() == 1, "limit one");
         string cursor = one["page"]!["next"]!.GetValue<string>();
         Exec("DELETE FROM commerce.products WHERE tenant_id=7 AND product_id>2");
-        var empty = Ok(h.Call("catalog", "LIST", new {
+        var empty = Ok(h.Call("catalog", "LIST", new
+        {
             continuation = cursor,
             limit = 1
         }));
@@ -503,7 +557,8 @@ internal static class ListGetCases
         var h = new Harness(layout);
         h.AfterSelect = () => h.Host.ChangeAccess(h.Targets, () => h.AllowGet = false);
         var key = h.Typed(h.Layout["rows"]![0]!);
-        Error(h.Call("identified", "GET", new {
+        Error(h.Call("identified", "GET", new
+        {
             key
         }), "UNAVAILABLE");
         h.AfterSelect = () => { };
@@ -525,18 +580,22 @@ internal static class ListGetCases
         long generation = h.Catalog.Generation;
         using var selected = new ManualResetEventSlim();
         using var resume = new ManualResetEventSlim();
-        h.AfterSelect = () => {
+        h.AfterSelect = () =>
+        {
             selected.Set();
             Check(resume.Wait(TimeSpan.FromSeconds(10)), "resume deadline");
         };
         var task = Task.Run(() => h.Call("catalog", "LIST"));
-        try {
+        try
+        {
             Check(selected.Wait(TimeSpan.FromSeconds(10)), "actual SELECT entered");
-            using (var c = Connect()) {
+            using (var c = Connect())
+            {
                 c.Open();
                 using var cmd = c.CreateCommand();
                 cmd.CommandText = "SET lock_timeout='150ms'; ALTER TABLE commerce.products ADD COLUMN blocked text";
-                try {
+                try
+                {
                     cmd.ExecuteNonQuery();
                     throw new Exception("DDL should have timed out");
                 } catch (PostgresException e) { Check(e.SqlState == "55P03", "ACCESS SHARE blocks DDL"); }
@@ -544,7 +603,8 @@ internal static class ListGetCases
             h.Catalog.Invalidate();
             Check(h.Catalog.Generation > generation, "generation advanced concurrently");
             bool invoked = false;
-            try {
+            try
+            {
                 h.Catalog.PublishRead(snapshot, () => invoked = true);
                 throw new Exception("stale snapshot accepted");
             } catch (InvalidOperationException) { }
@@ -562,7 +622,8 @@ internal static class ListGetCases
     {
         var h = new Harness("composite");
         var indexes = Enumerable.Range(14, 8).Concat(Enumerable.Range(29, 12)).Concat(new[] { 49, 50, 51, 85 });
-        foreach (int i in indexes) {
+        foreach (int i in indexes)
+        {
             var vector = vectors[i]!;
             var request = vector["request"]!.DeepClone();
             request["target"] = vector["host"]?["projection"]?.GetValue<string>() == "products.identified"
@@ -585,7 +646,8 @@ internal static class ListGetCases
         h.Sql.Clear();
         foreach (object? key in new object?[] { null, new { components = new object?[] { null, null } },
             new { components = new object[] { 1, 2 } } })
-            Error(h.Call("identified", "GET", new {
+            Error(h.Call("identified", "GET", new
+            {
                 key
             }), "INVALID_KEY");
         Check(h.Sql.Count == 0, "malformed input no SQL");
@@ -607,16 +669,19 @@ internal static class ListGetCases
     {
         var h = new Harness("composite");
         int calls = 0;
-        h.OnAuthorize = () => {
+        h.OnAuthorize = () =>
+        {
             if (++calls == 2)
                 h.Catalog.Invalidate();
         };
-        Error(h.Call("catalog", "GET", new {
+        Error(h.Call("catalog", "GET", new
+        {
             key = Key("unknown-reference")
         }), "GENERATION_CHANGED");
         Check(h.Sql.Count == 0, "empty GET fence without row SQL");
         bool invoked = false;
-        try {
+        try
+        {
             h.Catalog.PublishRead<string>(null!, () => { invoked = true; return ""; });
             throw new Exception("null snapshot accepted");
         } catch (InvalidOperationException) { }
@@ -626,12 +691,14 @@ internal static class ListGetCases
     private static void Capacity()
     {
         var h = new Harness("composite");
-        try {
+        try
+        {
             _ = new ReadTarget("products.catalog", 2, 0, h.Targets["catalog"].Fields);
             throw new Exception("invalid server limits accepted");
         } catch (ArgumentOutOfRangeException) { }
         var keys = new List<string> { "tenant_id", "product_id" };
-        for (int i = 3; i <= 7; i++) {
+        for (int i = 3; i <= 7; i++)
+        {
             Exec("ALTER TABLE commerce.products ADD COLUMN key_" + i + " integer NOT NULL DEFAULT 0");
             keys.Add("key_" + i);
         }
@@ -642,10 +709,12 @@ internal static class ListGetCases
         string reference = page["records"]![0]!["key"]!["reference"]!.GetValue<string>();
         Check(reference.Length == 128 && page["page"]!["next"]!.GetValue<string>().Length == 128,
             "7-component capacity");
-        Check(Ok(h.Call("catalog", "GET", new {
+        Check(Ok(h.Call("catalog", "GET", new
+        {
             key = Key(reference)
         }))["found"]!.GetValue<bool>(), "7-key GET");
-        Ok(h.Call("catalog", "LIST", new {
+        Ok(h.Call("catalog", "LIST", new
+        {
             continuation = page["page"]!["next"]!.GetValue<string>()
         }));
         Exec("ALTER TABLE commerce.products ADD COLUMN key_8 integer NOT NULL DEFAULT 0; "
@@ -680,10 +749,12 @@ internal static class ListGetCases
 
     private static void PublicationDdl()
     {
-        foreach (string layout in new[] { "simple", "composite" }) {
+        foreach (string layout in new[] { "simple", "composite" })
+        {
             var h = new Harness(layout);
             int blocked = 0;
-            h.AfterCommit = () => {
+            h.AfterCommit = () =>
+            {
                 // This hook runs after the server committed the DATA transaction, before final host publication.
                 // No catalog invalidation occurs: only real external DDL can expose this race.
                 using var ddl = Connect();
@@ -691,10 +762,12 @@ internal static class ListGetCases
                 using var command = ddl.CreateCommand();
                 command.CommandText = "SET lock_timeout='150ms'; "
                     + "ALTER TABLE commerce.products ADD COLUMN escaped_publication_guard text";
-                try {
+                try
+                {
                     command.ExecuteNonQuery();
                     Console.WriteLine("PUBLICATION_DDL_ESCAPED:" + layout);
-                } catch (PostgresException error) {
+                } catch (PostgresException error)
+                {
                     Check(error.SqlState == "55P03", "publication DDL timeout SQLSTATE");
                     Console.WriteLine("PUBLICATION_DDL_BLOCKED:" + layout);
                     blocked++;
@@ -702,7 +775,8 @@ internal static class ListGetCases
                 Check(blocked == h.CommitAttempts, "DDL must remain blocked AFTER data commit until publication");
             };
             Ok(h.Call("catalog", "LIST"));
-            Ok(h.Call("identified", "GET", new {
+            Ok(h.Call("identified", "GET", new
+            {
                 key = h.Typed(h.Layout["rows"]![0]!)
             }));
             h.Tenant = "999";
@@ -721,7 +795,8 @@ internal static class ListGetCases
     {
         var h = new Harness("composite", timeoutSeconds: 1);
         Task? ddl = null;
-        h.AfterSelect = () => {
+        h.AfterSelect = () =>
+        {
             ddl = Task.Run(() => Exec("SET application_name='arp_guard_handoff'; SET lock_timeout='5s'; "
                 + "ALTER TABLE commerce.products ADD COLUMN queued_guard_change text"));
             using var observer = Connect();
@@ -731,7 +806,8 @@ internal static class ListGetCases
                 + "WHERE datname = current_database() AND application_name='arp_guard_handoff' "
                 + "AND wait_event_type='Lock')";
             var deadline = DateTime.UtcNow.AddSeconds(3);
-            while (command.ExecuteScalar() is not true) {
+            while (command.ExecuteScalar() is not true)
+            {
                 Check(DateTime.UtcNow < deadline, "DDL reached server lock queue");
                 Thread.Sleep(10);
             }
@@ -745,11 +821,13 @@ internal static class ListGetCases
 
     private static void Completion()
     {
-        foreach (string layout in new[] { "simple", "composite" }) {
+        foreach (string layout in new[] { "simple", "composite" })
+        {
             var h = new Harness(layout);
             h.FailCommit = true;
             Error(h.Call("catalog", "LIST"), "READ_FAILED");
-            Error(h.Call("identified", "GET", new {
+            Error(h.Call("identified", "GET", new
+            {
                 key = h.Typed(h.Layout["rows"]![0]!)
             }), "READ_FAILED");
             h.Tenant = "999";
@@ -780,7 +858,8 @@ internal static class ListGetCases
     private static void Inheritance()
     {
         Check(typeof(PostgreSqlRecordReader).BaseType == typeof(SqlRecordReader), "PostgreSQL inherits SQL base");
-        foreach (string method in new[] { "Open", "Prepare" }) {
+        foreach (string method in new[] { "Open", "Prepare" })
+        {
             var entry = typeof(SqlRecordReader).GetMethod(method)!;
             Check(!entry.IsVirtual || entry.IsFinal, "provider cannot override " + method);
             Check(typeof(PostgreSqlRecordReader).GetMethod(method)!.DeclaringType == typeof(SqlRecordReader),
@@ -791,7 +870,8 @@ internal static class ListGetCases
             "common SQL assembly has no PostgreSQL dependency");
         var h = new Harness("composite", inherited: true);
         var page = Ok(h.Call("catalog", "LIST"));
-        Check(Ok(h.Call("catalog", "GET", new {
+        Check(Ok(h.Call("catalog", "GET", new
+        {
             key = page["records"]![0]!["key"]
         }))["found"]!.GetValue<bool>(),
             "descendant with no overrides uses whole inherited pipeline");
@@ -819,7 +899,8 @@ internal static class ListGetCases
         Add("composite: in-flight revocation and composition", 61, 70, 83, 87);
         Add("composite: scalar failure discards page", 63);
         Add("empty GET final fence", 69);
-        var pending = new Dictionary<int, string> {
+        var pending = new Dictionary<int, string>
+        {
             [57] = "The host resolves its own catalog; externally supplied stale snapshots are not an input.",
             [64] = "Physical NOT NULL prevents this contradiction; faulty-provider null injection not executed.",
             [65] = "Physical PK prevents duplicate identities; faulty-provider duplicate injection not executed.",
@@ -828,7 +909,8 @@ internal static class ListGetCases
             [82] = "General module source/dependency manifest validation requires application integration."
         };
         Check(direct.Count == 24 && equivalents.Count == 58 && pending.Count == 6, "88-vector accounting");
-        var coverage = vectors.Select((v, i) => new {
+        var coverage = vectors.Select((v, i) => new
+        {
             id = v!["id"]!.GetValue<string>(),
             status = direct.Contains(v["id"]!.GetValue<string>()) ? "N"
                 : equivalents.ContainsKey(v["id"]!.GetValue<string>()) ? "E" : "U",
@@ -861,13 +943,15 @@ internal static class ListGetCases
                 () => { if (selected) beforeCommit?.Invoke(); },
                 () => { if (selected) afterCommit?.Invoke(); },
                 () => { if (selected) abort?.Invoke(); }, () => beforeRollback?.Invoke());
-        protected override DbCommand CreateDbCommand() => new TracedCommand(inner.CreateCommand(), command => {
+        protected override DbCommand CreateDbCommand() => new TracedCommand(inner.CreateCommand(), command =>
+        {
             selected = true;
             after(command);
         });
         protected override void Dispose(bool disposing)
         {
-            if (disposing) {
+            if (disposing)
+            {
                 inner.Dispose();
                 if (selected)
                     close?.Invoke();
@@ -898,7 +982,8 @@ internal static class ListGetCases
         }
         protected override void Dispose(bool disposing)
         {
-            if (disposing) {
+            if (disposing)
+            {
                 if (!committed)
                     abort();
                 inner.Dispose();
@@ -948,8 +1033,10 @@ internal static class ListGetCases
         protected override DbDataReader ExecuteDbDataReader(CommandBehavior behavior)
         {
             var result = inner.ExecuteReader(behavior);
-            if (CommandText.Contains(" FROM ONLY ", StringComparison.Ordinal)) {
-                try {
+            if (CommandText.Contains(" FROM ONLY ", StringComparison.Ordinal))
+            {
+                try
+                {
                     after(this);
                 } catch { result.Dispose(); throw; }
             }

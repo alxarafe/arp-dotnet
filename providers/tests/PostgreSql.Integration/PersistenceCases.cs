@@ -30,7 +30,8 @@ internal static class PersistenceCases
     private static void Reject(Action action, string label)
     {
         bool rejected = false;
-        try {
+        try
+        {
             action();
         } catch (PhysicalObservationException) { rejected = true; }
         Check(rejected, label);
@@ -42,7 +43,8 @@ internal static class PersistenceCases
         string root = Environment.GetEnvironmentVariable("ARP_CONTRACT_PATH")!;
         string directory = Environment.GetEnvironmentVariable("ARP_PHYSICAL_STORE")!;
         string password = Environment.GetEnvironmentVariable("ARP_DB_PASSWORD")!;
-        var settings = new NpgsqlConnectionStringBuilder {
+        var settings = new NpgsqlConnectionStringBuilder
+        {
             Host = "db",
             Database = "arpcds",
             Username = "arpcds",
@@ -66,7 +68,8 @@ internal static class PersistenceCases
         Check(Scalar("SELECT token FROM public.__arp_cds_test_owner")
             == Environment.GetEnvironmentVariable("ARP_CDS_RUN_TOKEN"), "owned database");
         const string schema = "persist_scope";
-        if (phase == "seed") {
+        if (phase == "seed")
+        {
             Exec("CREATE SCHEMA persist_scope; CREATE TABLE persist_scope.persisted_items "
                 + "(id INTEGER PRIMARY KEY, code VARCHAR(12) NOT NULL, rating SMALLINT NOT NULL)");
         }
@@ -90,7 +93,8 @@ internal static class PersistenceCases
         var dictionary = new CatalogBuilder().BuildCatalog([new SourceSnapshot("fixture", "dictionary",
             SourceFormat.Json, File.ReadAllBytes(Path.Combine(root, "fixtures/dictionary/v1/catalog.json")))]).Catalog!;
         PhysicalCatalog New(FilePhysicalStore s, PhysicalStoreKey k, Counted? p = null) => new(dictionary,
-            definitions, new Dictionary<string, IPhysicalObservationProvider> {
+            definitions, new Dictionary<string, IPhysicalObservationProvider>
+            {
                 ["storage"] = new PersistedPhysicalProvider(p ?? counted, s, k)
             });
         string path = store.FileFor(key);
@@ -99,7 +103,8 @@ internal static class PersistenceCases
         Check(counted.Count == 0, "lazy construction");
         var result = catalog.Resolve();
         Check(result.IsValid, "initial resolution");
-        if (phase == "recover") {
+        if (phase == "recover")
+        {
             Check(counted.Count == 0, "new process recovers without introspection");
             Check(File.ReadAllText(Path.Combine(directory, "proof.json")) == Digest(), "same volume checksum");
             Console.WriteLine("PERSISTENCE_RECOVERED: process/container restart, same YAML, zero observations");
@@ -120,7 +125,8 @@ internal static class PersistenceCases
         foreach (var isolated in new[] {
             new PhysicalStoreKey("other", "db-main", "primary", key.PhysicalId, key.Dialect, schema, key.Table),
             new PhysicalStoreKey("tests", "other-db", "primary", key.PhysicalId, key.Dialect, schema, key.Table)
-        }) {
+        })
+        {
             Check(store.FileFor(isolated) != path && New(store, isolated).Resolve().IsValid, "isolated identity");
         }
         Check(new PhysicalStoreKey("tests", "db-main", "primary", key.PhysicalId, key.Dialect,
@@ -208,12 +214,14 @@ internal static class PersistenceCases
         Check(catalog.Resolve().IsValid, "symlink removal recovery");
         groups.Add("source-and-symlink-protection");
         bool secretRejected = false;
-        try {
+        try
+        {
             _ = new PhysicalStoreKey("tests", settings.ConnectionString, "primary", key.PhysicalId,
             key.Dialect, schema, key.Table);
         } catch (ArgumentException) { secretRejected = true; }
         Check(secretRejected, "DSN cannot be a cache identity");
-        foreach (var f in Directory.EnumerateFiles(directory)) {
+        foreach (var f in Directory.EnumerateFiles(directory))
+        {
             Check(!Path.GetFileName(f).Contains(password) && !File.ReadAllText(f).Contains(password), "no secret leak");
         }
         Check(!Directory.EnumerateFiles(directory, "*.tmp").Any(), "no temporary leaks");
@@ -236,7 +244,8 @@ internal static class PersistenceCases
     }
     private static void Git(string repository, params string[] arguments)
     {
-        var start = new ProcessStartInfo("git") {
+        var start = new ProcessStartInfo("git")
+        {
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             UseShellExecute = false
@@ -253,7 +262,8 @@ internal static class PersistenceCases
     private static void ApplicationCache(JsonElement observation, PhysicalStoreKey key)
     {
         string app = Directory.CreateTempSubdirectory("arp-cache-app-").FullName;
-        try {
+        try
+        {
             string cache = Directory.CreateDirectory(Path.Combine(app, "cache/arp/physical")).FullName;
             string definitions = Directory.CreateDirectory(Path.Combine(app, "arp/models")).FullName;
             string custom = Directory.CreateDirectory(Path.Combine(app, "custom-cache")).FullName;
