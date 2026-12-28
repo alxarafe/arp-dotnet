@@ -70,7 +70,8 @@ ValidationResult result = catalog.Validate("finance.amount", "1.2300");
 - [Getting started](docs/public/en/getting-started/getting-started.md)
 
 - [Documentation index](docs/README.md)
-- [Architecture](docs/architecture.md)
+- [Architecture](docs/architecture/README.md)
+- [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
 - [SQL provider evidence and limitations](docs/sql-providers-dotnet-001.md)
 
 This repository is a development implementation. Verification uses locked dependencies and pinned contracts; historical reports do not certify every deployment. No published NuGet package is assumed.

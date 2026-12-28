@@ -70,7 +70,8 @@ ValidationResult result = catalog.Validate("finance.amount", "1.2300");
 - [Primeros pasos](docs/public/es/getting-started/getting-started.md)
 
 - [Índice documental (English)](docs/README.md)
-- [Arquitectura (English)](docs/architecture.md)
+- [Arquitectura (English)](docs/architecture/README.md)
+- [Historial de cambios (English)](CHANGELOG.md) · [Contribuciones (English)](CONTRIBUTING.md)
 - [Evidencias y límites SQL (English)](docs/sql-providers-dotnet-001.md)
 
 El repositorio contiene una implementación en desarrollo. La verificación utiliza dependencias bloqueadas y contratos fijados; los informes históricos no certifican cualquier despliegue. No se presupone la publicación de paquetes NuGet.

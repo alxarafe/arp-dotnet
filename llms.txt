@@ -9,6 +9,8 @@ Independent .NET 10 implementation of ARP dictionaries, CDS read metadata and LI
 - [Quality and conformance evidence](docs/qa/README.md)
 - [SQL provider evidence](docs/sql-providers-dotnet-001.md)
 - [Repository instructions](AGENTS.md)
+- [Changelog](CHANGELOG.md)
+- [Contributing](CONTRIBUTING.md)
 - [Dictionary/CDS contract pin](contract.ref)
 - [LIST/GET contract pin](listget-contract.ref)
 
