@@ -10,3 +10,8 @@ Independent .NET 10 implementation of ARP dictionaries, CDS read metadata and LI
 - [Repository instructions](AGENTS.md)
 - [Dictionary/CDS contract pin](contract.ref)
 - [LIST/GET contract pin](listget-contract.ref)
+
+- [Public guides](docs/public/README.md)
+- [Scalar dictionary API](docs/public/en/dictionary/dictionary.md)
+- [CDS and reads](docs/public/en/metadata/read-metadata.md)
+- [SQL integration instructions](docs/public/en/providers/sql.md)

@@ -67,6 +67,8 @@ ValidationResult result = catalog.Validate("finance.amount", "1.2300");
 
 ## Documentación y estado
 
+- [Primeros pasos](docs/public/es/getting-started/getting-started.md)
+
 - [Índice documental (English)](docs/README.md)
 - [Arquitectura (English)](docs/architecture.md)
 - [Evidencias y límites SQL (English)](docs/sql-providers-dotnet-001.md)

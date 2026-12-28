@@ -1,6 +1,11 @@
 # Public documentation
 
-- [English introduction and quick start](../../README.md)
-- [Introducción y primeros pasos en español](../../README_es.md)
-- [Public API and implementation details (English, historical README)](../history/readme-before-documentation-governance.md)
-- [SQL provider capabilities and limitations](../sql-providers-dotnet-001.md)
+- [English introduction](../../README.md)
+- [Introducción en español](../../README_es.md)
+- [Getting started](en/getting-started/getting-started.md)
+- [Primeros pasos](es/getting-started/getting-started.md)
+- [Scalar dictionaries](en/dictionary/dictionary.md)
+- [CDS metadata and resource reads](en/metadata/read-metadata.md)
+- [Optional SQL providers](en/providers/sql.md)
+
+Advanced guides are currently available in English.
