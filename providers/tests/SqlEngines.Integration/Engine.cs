@@ -14,15 +14,18 @@ internal static class Engine
         ?? throw new InvalidOperationException("Explicit engine required");
     internal static string Version { get; private set; } = "";
     private static string Password => Environment.GetEnvironmentVariable("ARP_DB_PASSWORD")!;
-    internal static DbConnection Connect() => Name switch {
-        "postgresql" => new NpgsqlConnection(new NpgsqlConnectionStringBuilder {
+    internal static DbConnection Connect() => Name switch
+    {
+        "postgresql" => new NpgsqlConnection(new NpgsqlConnectionStringBuilder
+        {
             Host = "db",
             Database = "arpcds",
             Username = "arpcds",
             Password = Password,
             Pooling = false
         }.ConnectionString),
-        "mysql" or "mariadb" => new MySqlConnection(new MySqlConnectionStringBuilder {
+        "mysql" or "mariadb" => new MySqlConnection(new MySqlConnectionStringBuilder
+        {
             Server = "db",
             Database = "arpcds",
             UserID = "root",
@@ -32,7 +35,8 @@ internal static class Engine
             AllowPublicKeyRetrieval = true,
             SslMode = MySqlSslMode.None
         }.ConnectionString),
-        "sqlserver" => new SqlConnection(new SqlConnectionStringBuilder {
+        "sqlserver" => new SqlConnection(new SqlConnectionStringBuilder
+        {
             DataSource = "db",
             InitialCatalog = "arpcds",
             UserID = "sa",
@@ -43,14 +47,16 @@ internal static class Engine
         }.ConnectionString),
         _ => throw new InvalidOperationException("Unknown engine")
     };
-    internal static IRecordReader Reader(Func<DbConnection> connect, int seconds) => Name switch {
+    internal static IRecordReader Reader(Func<DbConnection> connect, int seconds) => Name switch
+    {
         "postgresql" => new PostgreSqlRecordReader(connect, seconds),
         "mysql" => new MySqlRecordReader(connect, seconds),
         "mariadb" => new MariaDbRecordReader(connect, seconds),
         "sqlserver" => new SqlServerRecordReader(connect, seconds),
         _ => throw new InvalidOperationException()
     };
-    internal static IPhysicalObservationProvider Observer(Func<DbConnection> connect) => Name switch {
+    internal static IPhysicalObservationProvider Observer(Func<DbConnection> connect) => Name switch
+    {
         "postgresql" => new PostgreSqlObservationProvider(connect, "commercial-db",
             "storage.products", "commerce", "products"),
         "mysql" => new MySqlObservationProvider(connect, "commercial-db",
@@ -64,8 +70,10 @@ internal static class Engine
     private static DbConnection AsUser(string user)
     {
         using var original = Connect();
-        if (Name is "mysql" or "mariadb") {
-            var settings = new MySqlConnectionStringBuilder(original.ConnectionString) {
+        if (Name is "mysql" or "mariadb")
+        {
+            var settings = new MySqlConnectionStringBuilder(original.ConnectionString)
+            {
                 UserID = user,
                 Database = "commerce"
             };
@@ -78,7 +86,8 @@ internal static class Engine
     {
         if (Name == "postgresql")
             return; // Full PostgreSQL visibility regressions remain in the original suite.
-        if (Name is "mysql" or "mariadb") {
+        if (Name is "mysql" or "mariadb")
+        {
             Exec("ALTER TABLE commerce.products ADD invisible_secret int INVISIBLE; "
                 + "CREATE USER 'column_reader'@'%' IDENTIFIED BY '" + Password + "'; "
                 + "CREATE USER 'table_reader'@'%' IDENTIFIED BY '" + Password + "'; "
@@ -90,19 +99,24 @@ internal static class Engine
             limited.Open();
             using var command = limited.CreateCommand();
             command.CommandText = "SELECT * FROM commerce.products LIMIT 0";
-            if (Name == "mysql") {
+            if (Name == "mysql")
+            {
                 using var rows = command.ExecuteReader();
                 Console.WriteLine("MYSQL_COLUMN_GRANTS_SELECT_STAR_SUCCEEDED");
-            } else {
-                try {
+            } else
+            {
+                try
+                {
                     using var rows = command.ExecuteReader();
                     throw new InvalidOperationException("Expected MariaDB invisible-column privilege check");
-                } catch (MySqlException error) when (error.Number == 1142) {
+                } catch (MySqlException error) when (error.Number == 1142)
+                {
                     Console.WriteLine("MARIADB_COLUMN_GRANTS_SELECT_STAR_DENIED");
                 }
             }
             // MySQL SELECT * cannot prove visibility of the invisible column.
-        } else {
+        } else
+        {
             Exec("CREATE LOGIN column_reader WITH PASSWORD='" + Password + "'; "
                 + "CREATE USER column_reader FOR LOGIN column_reader; "
                 + "CREATE LOGIN table_reader WITH PASSWORD='" + Password + "'; "
@@ -110,20 +124,24 @@ internal static class Engine
                 + "GRANT SELECT ON commerce.products(tenant_id,product_id) TO column_reader; "
                 + "GRANT SELECT ON commerce.products TO table_reader; GRANT VIEW DEFINITION TO table_reader");
         }
-        try {
+        try
+        {
             Observer(() => AsUser("column_reader")).Observe();
             throw new InvalidOperationException("Incomplete visibility accepted");
         } catch (PhysicalObservationException) { }
         var physical = Observer(() => AsUser("table_reader")).Observe();
         if (physical.GetProperty("columns").GetArrayLength() < 11)
             throw new InvalidOperationException("Full table grant failed");
-        if (Name == "sqlserver") {
+        if (Name == "sqlserver")
+        {
             Exec("CREATE FUNCTION commerce.arp_filter(@tenant int) RETURNS TABLE WITH SCHEMABINDING "
                 + "AS RETURN SELECT 1 AS permitted WHERE @tenant=-1");
             Exec("CREATE SECURITY POLICY commerce.arp_policy ADD FILTER PREDICATE "
                 + "commerce.arp_filter(tenant_id) ON commerce.products WITH(STATE=ON)");
-            foreach (var observer in new[] { Observer(Connect), Observer(() => AsUser("table_reader")) }) {
-                try {
+            foreach (var observer in new[] { Observer(Connect), Observer(() => AsUser("table_reader")) })
+            {
+                try
+                {
                     observer.Observe();
                     throw new InvalidOperationException("RLS table accepted");
                 } catch (PhysicalObservationException) { }
@@ -149,7 +167,8 @@ internal static class Engine
         command.CommandText = "SELECT token FROM __arp_cds_test_owner";
         if ((string) command.ExecuteScalar()! != Environment.GetEnvironmentVariable("ARP_CDS_RUN_TOKEN"))
             throw new InvalidOperationException("Owned run nonce required before DDL");
-        command.CommandText = Name switch {
+        command.CommandText = Name switch
+        {
             "postgresql" => "SHOW server_version",
             "sqlserver" => "SELECT @@VERSION",
             _ => "SELECT VERSION()"
@@ -166,42 +185,51 @@ internal static class Engine
         c.Open();
         using var command = c.CreateCommand();
         command.CommandTimeout = 5;
-        command.CommandText = Name switch {
+        command.CommandText = Name switch
+        {
             "postgresql" => "SET lock_timeout='150ms'; ",
             "sqlserver" => "SET LOCK_TIMEOUT 150; ",
             _ => "SET SESSION lock_wait_timeout=1; "
         } + "ALTER TABLE commerce.products ADD " + column + " int";
-        try {
+        try
+        {
             command.ExecuteNonQuery();
-        } catch (PostgresException e) when (Name == "postgresql" && e.SqlState == "55P03") {
+        } catch (PostgresException e) when (Name == "postgresql" && e.SqlState == "55P03")
+        {
             return;
-        } catch (MySqlException e) when (Name is "mysql" or "mariadb" && e.Number == 1205) {
+        } catch (MySqlException e) when (Name is "mysql" or "mariadb" && e.Number == 1205)
+        {
             return;
-        } catch (SqlException e) when (Name == "sqlserver" && e.Number == 1222) {
+        } catch (SqlException e) when (Name == "sqlserver" && e.Number == 1222)
+        {
             return;
         }
         throw new InvalidOperationException("External DDL escaped transaction protection");
     }
     internal static void Seed(JsonNode layout, string keyLayout)
     {
-        string begin = Name switch {
+        string begin = Name switch
+        {
             "postgresql" => "CREATE SCHEMA IF NOT EXISTS commerce; ",
             "sqlserver" => "IF SCHEMA_ID('commerce') IS NULL EXEC('CREATE SCHEMA commerce'); ",
             _ => "CREATE DATABASE IF NOT EXISTS commerce CHARACTER SET utf8mb4; "
         };
         string text = Name == "sqlserver" ? "nvarchar(max)" : "text";
         string name = Name == "sqlserver" ? "nvarchar(200)" : "varchar(200)";
-        string price = Name switch {
+        string price = Name switch
+        {
             "postgresql" => "numeric",
             "sqlserver" => "sql_variant",
             _ => "decimal(65,30)"
         };
-        string cost = Name switch {
+        string cost = Name switch
+        {
             "postgresql" => "numeric",
             "sqlserver" => "decimal(38,18)",
             _ => "decimal(65,30)"
         };
-        string boolean = Name switch {
+        string boolean = Name switch
+        {
             "postgresql" => "boolean",
             "sqlserver" => "bit",
             _ => "tinyint(1)"
@@ -213,14 +241,16 @@ internal static class Engine
             + text + ",CONSTRAINT products_pkey PRIMARY KEY("
             + (keyLayout == "simple" ? "product_id" : "tenant_id,product_id") + "))"
             + (Name is "mysql" or "mariadb" ? " ENGINE=InnoDB CHARACTER SET utf8mb4" : ""));
-        foreach (var row in layout["rows"]!.AsArray()) {
+        foreach (var row in layout["rows"]!.AsArray())
+        {
             using var c = Connect();
             c.Open();
             using var command = c.CreateCommand();
             string[] names = ["tenant_id", "product_id", "sku", "name", "price", "rating", "description",
                 "available", "released", "cost", "internal_note"];
             var expressions = new List<string>();
-            for (int i = 0; i < names.Length; i++) {
+            for (int i = 0; i < names.Length; i++)
+            {
                 string field = names[i];
                 var node = row!["values"]![field];
                 string? value = node?.ToString();
@@ -228,7 +258,8 @@ internal static class Engine
                 p.ParameterName = "p" + i;
                 p.DbType = DbType.String;
                 p.Value = value is null ? DBNull.Value : value;
-                string type = field switch {
+                string type = field switch
+                {
                     "tenant_id" or "product_id" or "rating" => Name is "mysql" or "mariadb" ? "SIGNED" : "bigint",
                     "released" => "date",
                     "price" or "cost" => price,
@@ -236,7 +267,8 @@ internal static class Engine
                     _ => Name == "sqlserver" ? "nvarchar(max)"
                         : Name == "postgresql" ? "text" : "CHAR CHARACTER SET utf8mb4"
                 };
-                if (field is "price" or "cost") {
+                if (field is "price" or "cost")
+                {
                     int scale = value!.Contains('.') ? value.Length - value.IndexOf('.') - 1 : 0;
                     int precision = value.Count(char.IsDigit);
                     type = Name == "postgresql" ? "numeric"
