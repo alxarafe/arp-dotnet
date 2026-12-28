@@ -8,7 +8,8 @@ builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 
 string origin = Environment.GetEnvironmentVariable("ARP_DEMO_ORIGIN") ?? "http://127.0.0.1:4173";
 if (!Uri.TryCreate(origin, UriKind.Absolute, out var originUri)
     || originUri.Scheme is not ("http" or "https") || originUri.UserInfo.Length != 0
-    || origin != originUri.GetLeftPart(UriPartial.Authority)) {
+    || origin != originUri.GetLeftPart(UriPartial.Authority))
+{
     throw new InvalidOperationException("ARP_DEMO_ORIGIN must be one exact http(s) origin without a trailing slash");
 }
 builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
@@ -20,84 +21,107 @@ var sourceBytes = paths.Select(path => File.ReadAllBytes(Path.Combine(contractRo
 var sources = paths.Select((path, index) =>
     new SourceSnapshot("arp-demo", path, SourceFormat.Json, sourceBytes[index]));
 BuildResult build = new CatalogBuilder().BuildCatalog(sources);
-if (!build.IsValid) {
+if (!build.IsValid)
+{
     throw new InvalidOperationException("The demo dictionary sources did not produce a valid catalog");
 }
 Catalog catalog = build.Catalog!;
 string contractRef = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "contract.ref")).Trim();
 var app = builder.Build();
-app.Use(async (context, next) => {
-    try {
+app.Use(async (context, next) =>
+{
+    try
+    {
         await next(context);
-    } catch (BadHttpRequestException exception) {
+    } catch (BadHttpRequestException exception)
+    {
         await WriteError(context, exception.StatusCode, "DEMO_REQUEST_REJECTED");
-    } catch (Exception exception) {
+    } catch (Exception exception)
+    {
         app.Logger.LogError(exception, "Demo request failed");
         await WriteError(context, 500, "DEMO_EXECUTION_FAILURE");
     }
 });
-app.UseStatusCodePages(async status => {
+app.UseStatusCodePages(async status =>
+{
     await WriteError(status.HttpContext, status.HttpContext.Response.StatusCode, "DEMO_HTTP_ERROR");
 });
 app.UseCors();
-app.Use(async (context, next) => {
-    if (context.Request.Headers.TryGetValue("Origin", out var supplied) && supplied.ToString() != origin) {
+app.Use(async (context, next) =>
+{
+    if (context.Request.Headers.TryGetValue("Origin", out var supplied) && supplied.ToString() != origin)
+    {
         await WriteError(context, 403, "DEMO_ORIGIN_NOT_ALLOWED");
         return;
     }
     await next(context);
 });
-app.MapGet("/demo/info", () => Results.Json(new {
+app.MapGet("/demo/info", () => Results.Json(new
+{
     demoProtocol = "arp-demo-dotnet/1",
     runtime = "dotnet",
     libraryContractRef = contractRef,
     capabilities = new[] { "dictionary.list", "dictionary.describe", "dictionary.validate" },
-    sources = paths.Select((path, index) => new {
+    sources = paths.Select((path, index) => new
+    {
         path,
         sha256 = Convert.ToHexStringLower(SHA256.HashData(sourceBytes[index]))
     })
 }));
-app.MapGet("/demo/dictionary/elements", () => Results.Json(new {
-    elements = catalog.ElementIds.Select(id => new {
+app.MapGet("/demo/dictionary/elements", () => Results.Json(new
+{
+    elements = catalog.ElementIds.Select(id => new
+    {
         id,
         type = catalog.Resolve(id).Descriptor!.Type.ToString().ToUpperInvariant()
     })
 }));
-app.MapGet("/demo/dictionary/elements/{id}", (string id) => {
+app.MapGet("/demo/dictionary/elements/{id}", (string id) =>
+{
     ResolutionResult resolved = catalog.Resolve(id);
     return resolved.IsValid
         ? Results.Text(resolved.Descriptor!.ToJson(), "application/json")
         : Results.Json(resolved.ToProjection(), statusCode: 404);
 });
-app.MapPost("/demo/dictionary/elements/{id}/validate", async (string id, HttpRequest request) => {
-    if (!request.HasJsonContentType()) {
+app.MapPost("/demo/dictionary/elements/{id}/validate", async (string id, HttpRequest request) =>
+{
+    if (!request.HasJsonContentType())
+    {
         return Error(415, "DEMO_JSON_REQUIRED");
     }
     JsonDocument document;
-    try {
+    try
+    {
         document = await JsonDocument.ParseAsync(
             request.Body, cancellationToken: request.HttpContext.RequestAborted);
-    } catch (JsonException) {
+    } catch (JsonException)
+    {
         return Error(400, "DEMO_INVALID_JSON");
     }
-    using (document) {
+    using (document)
+    {
         JsonElement root = document.RootElement;
-        if (root.ValueKind != JsonValueKind.Object) {
+        if (root.ValueKind != JsonValueKind.Object)
+        {
             return Error(400, "DEMO_INPUT_SHAPE");
         }
         // JsonDocument parses lazily: decoding escaped strings can still reject invalid Unicode.
         // Keep this catch at the input boundary; library/internal InvalidOperationExceptions remain 500.
-        try {
+        try
+        {
             DecodeStrings(root);
-        } catch (InvalidOperationException) {
+        } catch (InvalidOperationException)
+        {
             return Error(400, "DEMO_INVALID_JSON");
         }
         var properties = root.EnumerateObject().ToArray();
-        if (properties.Length != 1 || properties[0].Name != "value") {
+        if (properties.Length != 1 || properties[0].Name != "value")
+        {
             return Error(400, "DEMO_INPUT_SHAPE");
         }
         JsonElement value = properties[0].Value;
-        object? portable = value.ValueKind switch {
+        object? portable = value.ValueKind switch
+        {
             JsonValueKind.String => value.GetString(),
             JsonValueKind.True => true,
             JsonValueKind.False => false,
@@ -112,18 +136,21 @@ app.Run();
 
 static void DecodeStrings(JsonElement element)
 {
-    switch (element.ValueKind) {
+    switch (element.ValueKind)
+    {
         case JsonValueKind.String:
             _ = element.GetString();
             break;
         case JsonValueKind.Object:
-            foreach (JsonProperty property in element.EnumerateObject()) {
+            foreach (JsonProperty property in element.EnumerateObject())
+            {
                 _ = property.Name;
                 DecodeStrings(property.Value);
             }
             break;
         case JsonValueKind.Array:
-            foreach (JsonElement item in element.EnumerateArray()) {
+            foreach (JsonElement item in element.EnumerateArray())
+            {
                 DecodeStrings(item);
             }
             break;
@@ -132,7 +159,8 @@ static void DecodeStrings(JsonElement element)
 
 static IResult Error(int status, string code)
 {
-    return Results.Json(new {
+    return Results.Json(new
+    {
         valid = false,
         issues = new[] { new { code } }
     }, statusCode: status);
@@ -140,12 +168,14 @@ static IResult Error(int status, string code)
 
 static async Task WriteError(HttpContext context, int status, string code)
 {
-    if (context.Response.HasStarted) {
+    if (context.Response.HasStarted)
+    {
         context.Abort();
         return;
     }
     context.Response.StatusCode = status;
-    await context.Response.WriteAsJsonAsync(new {
+    await context.Response.WriteAsJsonAsync(new
+    {
         valid = false,
         issues = new[] { new { code } }
     });

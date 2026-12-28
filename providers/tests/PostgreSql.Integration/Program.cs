@@ -5,14 +5,16 @@ using Alxarafe.Arp.Cds.Physical;
 using Alxarafe.Arp.Dictionary;
 using Npgsql;
 
-if (args.Length == 1 && args[0] is "seed" or "recover") {
+if (args.Length == 1 && args[0] is "seed" or "recover")
+{
     PersistenceCases.Run(args[0]);
     return;
 }
 
 string root = Environment.GetEnvironmentVariable("ARP_CONTRACT_PATH") ?? throw new Exception("Contract path required");
 string password = Environment.GetEnvironmentVariable("ARP_DB_PASSWORD") ?? throw new Exception("Owned DB required");
-var settings = new NpgsqlConnectionStringBuilder {
+var settings = new NpgsqlConnectionStringBuilder
+{
     Host = Environment.GetEnvironmentVariable("ARP_DB_HOST") ?? "db",
     Port = 5432,
     Database = "arpcds",
@@ -66,11 +68,14 @@ var additional = new List<string>();
 string Names(JsonNode n) => JsonSerializer.Serialize(n.AsArray().Select(f => f!["name"]!.GetValue<string>()));
 void Assertions(JsonNode result, JsonNode spec)
 {
-    if (spec["logicalFieldNames"] is { } logical) {
+    if (spec["logicalFieldNames"] is { } logical)
+    {
         Equal(JsonNode.Parse(Names(result["models"]![0]!["fields"]!)), logical, "logical names");
     }
-    foreach (string key in new[] { "public", "summary" }) {
-        if (spec[key + "FieldNames"] is { } fields) {
+    foreach (string key in new[] { "public", "summary" })
+    {
+        if (spec[key + "FieldNames"] is { } fields)
+        {
             var projection = result["projections"]!.AsArray().Single(p => p!["id"]!.GetValue<string>()
                 == vector["input"]!["projections"]![key]!["id"]!.GetValue<string>())!;
             Equal(JsonNode.Parse(Names(projection["fields"]!)), fields, key + " selection");
@@ -78,10 +83,13 @@ void Assertions(JsonNode result, JsonNode spec)
     }
     Check(definitions.GetRawText() == original, "overlay bytes unchanged");
 }
-foreach (var scenario in engine["cases"]!.AsArray()) {
+foreach (var scenario in engine["cases"]!.AsArray())
+{
     string id = scenario!["id"]!.GetValue<string>();
-    switch (id) {
-        case "lazy-generation": {
+    switch (id)
+    {
+        case "lazy-generation":
+            {
                 Check(provider.Count == 0, "no eager observation");
                 first = session.Resolve();
                 Check(first.IsValid, "first resolution");
@@ -91,7 +99,8 @@ foreach (var scenario in engine["cases"]!.AsArray()) {
                 Assertions(result, scenario["assert"]!);
                 Equal(result["projections"], vector["expected"]!["projections"], "exact projections");
                 var observation = result["models"]![0]!["physical"]!;
-                foreach (var field in new[] { "provider", "dialect", "name" }) {
+                foreach (var field in new[] { "provider", "dialect", "name" })
+                {
                     Equal(observation["source"]![field], engine["observedFacts"]!["source." + field], field);
                 }
                 Check(observation["source"]!["schema"]!.GetValue<string>() == Scope, "verified scope");
@@ -99,7 +108,8 @@ foreach (var scenario in engine["cases"]!.AsArray()) {
                     == Scalar("SHOW server_version"), "version");
                 Equal(JsonNode.Parse(Names(observation["columns"]!)), engine["observedFacts"]!["columnOrder"],
                     "column order");
-                foreach (var col in observation["columns"]!.AsArray()) {
+                foreach (var col in observation["columns"]!.AsArray())
+                {
                     string name = col!["name"]!.GetValue<string>();
                     Equal(col["scalarType"], engine["observedFacts"]!["scalarTypes"]![name], "scalar type");
                     Equal(col["nullable"], engine["observedFacts"]!["nullable"]![name], "nullable");
@@ -114,7 +124,8 @@ foreach (var scenario in engine["cases"]!.AsArray()) {
                     "proof");
                 break;
             }
-        case "add-column-and-invalidate": {
+        case "add-column-and-invalidate":
+            {
                 Exec(scenario["ddl"]!.GetValue<string>());
                 Check(ReferenceEquals(first, session.Resolve()) && provider.Count == 1,
                     "explicit invalidation required");
@@ -184,26 +195,34 @@ Exec("CREATE TABLE checked(value smallint CHECK(value > 0))");
 var checkedObservation = Observe("checked");
 Check(checkedObservation["columns"]![0]!["scalarType"] is null
     && checkedObservation["columns"]![0]!["nullable"] is null, "CHECK domain not guessed");
-var checkedDefinitions = JsonSerializer.SerializeToElement(new {
-    physical = new {
+var checkedDefinitions = JsonSerializer.SerializeToElement(new
+{
+    physical = new
+    {
     },
-    logical = new {
-        model = new {
+    logical = new
+    {
+        model = new
+        {
             apiVersion = "arp.logical/v1",
             id = "demo.checked",
             physical = physicalId,
-            fields = new {
-                value = new {
+            fields = new
+            {
+                value = new
+                {
                     dictionary = "test.int16"
                 }
             }
         }
     },
-    projections = new {
+    projections = new
+    {
     }
 });
 var checkedCatalog = new PhysicalCatalog(dictionary, checkedDefinitions,
-    new Dictionary<string, IPhysicalObservationProvider> {
+    new Dictionary<string, IPhysicalObservationProvider>
+    {
         ["storage"] =
         new PostgreSqlObservationProvider(Connect, "primary", physicalId, Scope, "checked")
     });
@@ -217,7 +236,8 @@ additional.Add("literal-physical-identifiers");
 Exec("CREATE ROLE limited LOGIN PASSWORD '" + password + "'; GRANT USAGE ON SCHEMA arp_scope TO limited;"
     + "GRANT SELECT(id) ON items TO limited");
 var limitedSettings = new NpgsqlConnectionStringBuilder(settings.ConnectionString) { Username = "limited" };
-using (var limited = new NpgsqlConnection(limitedSettings.ConnectionString)) {
+using (var limited = new NpgsqlConnection(limitedSettings.ConnectionString))
+{
     limited.Open();
     using var c = new NpgsqlCommand("SELECT count(*) FROM information_schema.columns WHERE"
         + " table_schema='arp_scope' AND table_name='items'", limited);
@@ -231,8 +251,10 @@ Equal(Node(New(denied).Resolve().ToProjection()),
     + "\"code\":\"CDS_READ_OBSERVATION_FAILED\",\"at\":\"/providers/primary\"}]}"), "permission/partial visibility");
 additional.Add("permissions-incomplete-metadata-no-partial-publication");
 Exec("CREATE VIEW view_test AS SELECT id FROM items");
-foreach (string name in new[] { "missing_table", "view_test" }) {
-    try {
+foreach (string name in new[] { "missing_table", "view_test" })
+{
+    try
+    {
         Observe(name);
         throw new Exception("Expected unavailable observation");
     } catch (PhysicalObservationException) { }
@@ -254,7 +276,8 @@ narrowInput["logical"]!["model"]!["fields"]!["id"] = new JsonObject { ["dictiona
 var narrowDefinitions = JsonSerializer.SerializeToElement(narrowInput);
 string narrowAuthored = narrowDefinitions.GetRawText();
 var narrowed = new PhysicalCatalog(dictionary, narrowDefinitions,
-    new Dictionary<string, IPhysicalObservationProvider> {
+    new Dictionary<string, IPhysicalObservationProvider>
+    {
         ["storage"] =
         new PostgreSqlObservationProvider(Connect, "primary", physicalId, Scope, "items")
     });
@@ -270,7 +293,8 @@ Check(Node(beforeNarrowing.ToProjection())["models"]![0]!["fields"]![1]!["physic
     .GetValue<string>() == "INT32", "old snapshot remains immutable after DDL");
 additional.Add("real-narrowing-incompatible");
 Check(contract.Count == 5, "all contractual DB cases executed");
-Console.WriteLine(JsonSerializer.Serialize(new {
+Console.WriteLine(JsonSerializer.Serialize(new
+{
     stack = "dotnet",
     contractCases = contract,
     additionalCases = additional,
